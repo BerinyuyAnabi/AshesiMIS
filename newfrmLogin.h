@@ -1,5 +1,7 @@
 #pragma once
 
+#include "user.h"
+
 namespace AshesiMIS {
 
 	using namespace System;
@@ -8,13 +10,21 @@ namespace AshesiMIS {
 	using namespace System::Windows::Forms;
 	using namespace System::Data;
 	using namespace System::Drawing;
+	using namespace MySql::Data::MySqlClient;
 
 	/// <summary>
 	/// Summary for newfrmLogin
 	/// </summary>
 	public ref class newfrmLogin : public System::Windows::Forms::Form
 	{
+		MySqlConnection^ sqlConn = gcnew MySqlConnection();
+		MySqlCommand^ sqlCmd = gcnew MySqlCommand();
+		DataTable^ sqlDT = gcnew DataTable();
+		MySqlDataAdapter^ sqlDA = gcnew MySqlDataAdapter();
+		String^ ConnectionStr = "data source=localhost;port=3306;username = root;password="";database=ashesimis";
 	public:
+		User^ user = gcnew User();
+		MySqlDataReader^ sqlDR;
 		newfrmLogin(void)
 		{
 			InitializeComponent();
@@ -126,10 +136,11 @@ namespace AshesiMIS {
 				static_cast<System::Byte>(0)));
 			this->btnLogin->Location = System::Drawing::Point(177, 190);
 			this->btnLogin->Name = L"btnLogin";
-			this->btnLogin->Size = System::Drawing::Size(76, 30);
+			this->btnLogin->Size = System::Drawing::Size(83, 30);
 			this->btnLogin->TabIndex = 5;
-			this->btnLogin->Text = L"button1";
+			this->btnLogin->Text = L"Login";
 			this->btnLogin->UseVisualStyleBackColor = true;
+			this->btnLogin->Click += gcnew System::EventHandler(this, &newfrmLogin::btnLogin_Click);
 			// 
 			// btnCancel
 			// 
@@ -141,6 +152,7 @@ namespace AshesiMIS {
 			this->btnCancel->TabIndex = 6;
 			this->btnCancel->Text = L"Cancel";
 			this->btnCancel->UseVisualStyleBackColor = true;
+			this->btnCancel->Click += gcnew System::EventHandler(this, &newfrmLogin::btnCancel_Click);
 			// 
 			// newfrmLogin
 			// 
@@ -165,5 +177,45 @@ namespace AshesiMIS {
 	private: System::Void label1_Click(System::Object^ sender, System::EventArgs^ e) {
 	}
 
-};
+	private: System::Void btnCancel_Click(System::Object^ sender, System::EventArgs^ e) {
+		this->Close();
+	}
+private: System::Void btnLogin_Click(System::Object^ sender, System::EventArgs^ e) {
+	String^ email = txtEmail->Text->Trim();
+	String^ password = txtPassword->Text->Trim();
+	if (email->Length == 0 || password->Length == 0) {
+		MessageBox::Show("Please enter and password", "", MessageBoxButtons::OK);
+		return;
+	}
+
+	try {
+		sqlConn->ConnectionString = ConnectionStr;
+		sqlConn->Open();
+		sqlCmd->Connection = sqlConn;
+		sqlCmd->CommandText = "SELECT * FROM users where email=@email AND password=@pwd";
+		sqlCmd->Parameters->AddWithValue("@email", email);
+		sqlCmd->Parameters->AddWithValue("@pwd", password);
+		sqlDR = sqlCmd->ExecuteReader();
+		if (sqlDR->Read()) {
+			user->id = Convert::ToInt32(sqlDR["id"]);
+			user->fName = sqlDR["FirstName"]->ToString();
+			user->lName = sqlDR["LastName"]->ToString();
+			user->email = sqlDR["Email"]->ToString();
+			user->password = sqlDR["Password"]->ToString();
+			user->roleNum = Convert::ToInt32(sqlDR["Role"]);
+			MessageBox::Show("Hello " + sqlDR["FirstName"]);
+			this->Close();
+		}
+		else {
+			MessageBox::Show("Email or Password is incorrect", "", MessageBoxButtons::OK);
+			return;
+		}
+	}
+	catch (Exception^ e) {
+		MessageBox::Show("Failed to connect to database " + e->Message,
+			"Data Base Error Connection", MessageBoxButtons::OK);
+	}
 }
+
+};
+};
